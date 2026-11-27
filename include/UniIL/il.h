@@ -46,14 +46,22 @@ typedef void           ILvoid;
 typedef char        ILchar;
 typedef char*       ILstring;
 typedef const char* ILconst_string;
+typedef void*       ILhandle;
 
 #define IL_NONE  0
 #define IL_FALSE 0
 #define IL_TRUE  1
 
-// clang-format on
+typedef struct ILRect
+{
+    ILint x;
+    ILint y;
+    ILint w;
+    ILint h;
+} ILRect;
 
-// Data types
+/*
+// Pixel types
 typedef enum ILpixeltype
 {
     IL_BYTE           = 0x1400,
@@ -72,29 +80,15 @@ typedef enum ILpixeltype
     IL_INDEX4         = 0x80E4, // GL_COLOR_INDEX4 (!GLES2)
     IL_INDEX8         = 0x80E5, // GL_COLOR_INDEX8 (!GLES2)
 
-    IL_UNSIGNED_SHORT_4_4_4_4 = 0x8033,
-    // IL_UNSIGNED_SHORT_5_5_5_1 = 0x8034,
-    IL_UNSIGNED_SHORT_5_6_5 = 0x8363,
-    // GL_UNSIGNED_INT_2_10_10_10_REV = 0x8368,
+    IL_UNSIGNED_SHORT_4_4_4_4         = 0x8033,
+    // IL_UNSIGNED_SHORT_5_5_5_1         = 0x8034,
+    IL_UNSIGNED_SHORT_5_6_5           = 0x8363,
+    // GL_UNSIGNED_INT_2_10_10_10_REV    = 0x8368,
     IL_UNSIGNED_INT_24_8              = 0x84FA,
     IL_FLOAT_32_UNSIGNED_INT_24_8_REV = 0x8DAD,
 
 } ILdata_type;
-
-// Channel types
-typedef enum ILchannel
-{
-    IL_CHANNEL_RED   = 1,
-    IL_CHANNEL_GREEN = 2,
-    IL_CHANNEL_BLUE  = 4,
-    IL_CHANNEL_ALPHA = 8,
-
-    IL_CHANNEL_DEPTH   = 1,
-    IL_CHANNEL_STENCIL = 2,
-
-} ILchannel;
-
-// clang-format off
+*/
 
 //  Matching OpenGL texture sized internal format
 typedef enum ILformat
@@ -246,20 +240,34 @@ typedef enum ILformat
     IL_FORMAT_SRGB_BP_UNORM     = 0x8E8D, // GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM_ARB
 
     // compatible format
-    // IL_FORMAT_MONO              = 0x1A00, // GL_BITMAP (!GLES2)
+    IL_FORMAT_BITMAP            = 0x1A00, // GL_BITMAP (!GLES2)
     // IL_FORMAT_INDEX             = 0x1900, // GL_COLOR_INDEX (!GLES2)
-    IL_FORMAT_STENCIL           = 0x1901, // GL_STENCIL_INDEX
-    IL_FORMAT_DEPTH             = 0x1902, // GL_DEPTH_COMPONENT
-    IL_FORMAT_RED               = 0x1903, // GL_RED
-    IL_FORMAT_GREEN             = 0x1904, // GL_GREEN
-    IL_FORMAT_BLUE              = 0x1905, // GL_BLUE
-    IL_FORMAT_ALPHA             = 0x1906, // GL_ALPHA
-    IL_FORMAT_RG                = 0x8227, // GL_RG
+    IL_FORMAT_STENCIL           = 0x1901, // -GL_STENCIL_INDEX
+    IL_FORMAT_DEPTH             = 0x1902, // -GL_DEPTH_COMPONENT
+    IL_FORMAT_RED               = 0x1903, // -GL_RED
+    IL_FORMAT_GREEN             = 0x1904, // -GL_GREEN
+    IL_FORMAT_BLUE              = 0x1905, // -GL_BLUE
+    IL_FORMAT_ALPHA             = 0x1906, // -GL_ALPHA
+    IL_FORMAT_RG                = 0x8227, // -GL_RG
     IL_FORMAT_RGB               = 0x1907, // GL_RGB
     IL_FORMAT_RGBA              = 0x1908, // GL_RGBA
+
     IL_FORMAT_LUMINANCE         = 0x1909, // GL_LUMINANCE
     IL_FORMAT_LUMINANCE_ALPHA   = 0x190A, // GL_LUMINANCE_ALPHA
-    IL_FORMAT_ABGR              = 0x8000, // (!GLES2)
+
+    // GL_ALPHA4 0x803B
+    IL_FORMAT_ALPHA8            = 0x803C, // GL_ALPHA8
+    IL_FORMAT_ALPHA16           = 0x803E, // GL_ALPHA16
+
+    // GL_LUMINANCE4 0x803F
+    IL_FORMAT_LUMINANCE8        = 0x8040, // GL_LUMINANCE8  (!GLES2)
+    IL_FORMAT_LUMINANCE16       = 0x8042, // GL_LUMINANCE16 (!GLES2)
+
+    // GL_LUMINANCE4_ALPHA4 0x8043
+    // GL_LUMINANCE8_ALPHA8 0x8045
+    // GL_LUMINANCE16_ALPHA16 0x8048
+
+    // IL_FORMAT_ABGR              = 0x8000, // (!GLES2)
     IL_FORMAT_BGR               = 0x80E0, // (!GLES2)
     IL_FORMAT_BGRA              = 0x80E1, // (!GLES2)
     IL_FORMAT_INDEX1            = 0x80E2, // GL_COLOR_INDEX1 (!GLES2)
@@ -268,86 +276,154 @@ typedef enum ILformat
     IL_FORMAT_INDEX8            = 0x80E5, // GL_COLOR_INDEX8 (!GLES2)
     IL_FORMAT_RGB565            = 0x8D62, // GL_RGB565
 
+    // GL_BGR_INTEGER 0x8D9A
+    // GL_BGRA_INTEGER 0x8D9B
+    // GL_BGRA8_EXT 0x93A1
+
 } ILformat;
 
-// clang-format on
+// Channel types
+typedef enum ILchannel
+{
+    IL_CHANNEL_RED     = 0x01,
+    IL_CHANNEL_GREEN   = 0x02,
+    IL_CHANNEL_BLUE    = 0x04,
+    IL_CHANNEL_ALPHA   = 0x08,
+
+    IL_CHANNEL_DEPTH   = 0x10,
+    IL_CHANNEL_STENCIL = 0x20,
+
+} ILchannel;
 
 // Palette types
-typedef enum ILpalettetype
+typedef enum ILpalette_type
 {
-    IL_PAL_NONE   = 0x0400,
-    IL_PAL_RGB24  = 0x0401,
-    IL_PAL_RGB32  = 0x0402,
-    IL_PAL_RGBA32 = 0x0403,
-    IL_PAL_BGR24  = 0x0404,
-    IL_PAL_BGR32  = 0x0405,
-    IL_PAL_BGRA32 = 0x0406,
-} ILpalettetype;
+    IL_PALETTE_NONE,
+    IL_PALETTE_RGB24,
+    IL_PALETTE_RGB32,
+    IL_PALETTE_RGBA32,
+    IL_PALETTE_BGR24,
+    IL_PALETTE_BGR32,
+    IL_PALETTE_BGRA32,
+} ILpalette_type;
 
-// Image Types    encoding format
+// Image types
 typedef enum ILimage_type
 {
     IL_IMAGE_UNKNOWN   = 0x0000,
+    IL_IMAGE_BLP       = 0x044C, //!< Blizzard Texture Format - .blp extension
     IL_IMAGE_BMP       = 0x0420, //!< Microsoft Windows Bitmap - .bmp extension
+    IL_IMAGE_CHEAD     = 0x042F, //!< C-Style Header - .h extension
     IL_IMAGE_CUT       = 0x0421, //!< Dr. Halo - .cut extension
+    IL_IMAGE_DCX       = 0x0438, //!< ZSoft Multi-PCX - .dcx extension
+    IL_IMAGE_DDS       = 0x0437, //!< DirectDraw Surface - .dds extension
+    IL_IMAGE_DICOM     = 0x044A, //!< Digital Imaging and Communications in Medicine (DICOM) - .dcm and .dicom extensions
     IL_IMAGE_DOOM      = 0x0422, //!< DooM walls - no specific extension
     IL_IMAGE_DOOM_FLAT = 0x0423, //!< DooM flats - no specific extension
+    IL_IMAGE_DPX       = 0x0450, //!< Digital Picture Exchange - .dpx extension
+    IL_IMAGE_EXIF      = 0x043A, //!<
+    IL_IMAGE_EXR       = 0x0442, //!< OpenEXR - .exr extension
+    IL_IMAGE_FITS      = 0x0449, //!< Flexible Image Transport System - .fit and .fits extensions
+    IL_IMAGE_FTX       = 0x044D, //!< Heavy Metal: FAKK2 Texture - .ftx extension
+    IL_IMAGE_GIF       = 0x0436, //!< Graphics Interchange Format - .gif extension
+    IL_IMAGE_HDR       = 0x043F, //!< Radiance High Dynamic Range - .hdr extension
+    IL_IMAGE_ICNS      = 0x0440, //!< Macintosh Icon - .icns extension
     IL_IMAGE_ICO       = 0x0424, //!< Microsoft Windows Icons and Cursors - .ico and .cur extensions
-    IL_IMAGE_JPG       = 0x0425, //!< JPEG - .jpg, .jpe and .jpeg extensions
-    IL_IMAGE_JFIF      = 0x0425, //!<
+    IL_IMAGE_IFF       = 0x0447, //!< Interchange File Format - .iff extension
     IL_IMAGE_ILBM      = 0x0426, //!< Amiga IFF (FORM ILBM) - .iff, .ilbm, .lbm extensions
+    IL_IMAGE_IWI       = 0x044B, //!< Call of Duty Infinity Ward Image - .iwi extension
+    IL_IMAGE_JFIF      = 0x0425, //!<
+    IL_IMAGE_JNG       = 0x0435, //!<
+    IL_IMAGE_JP2       = 0x0441, //!< Jpeg 2000 - .jp2 extension
+    IL_IMAGE_JPG       = 0x0425, //!< JPEG - .jpg, .jpe and .jpeg extensions
+    IL_IMAGE_KTX       = 0x0453, //!< Khronos Texture - .ktx extension
+    IL_IMAGE_LIF       = 0x0434, //!< Homeworld Texture - .lif extension
+    IL_IMAGE_MDL       = 0x0431, //!< Half-Life Model Texture - .mdl extension
+    IL_IMAGE_MNG       = 0x0435, //!< Multiple-image Network Graphics - .mng extension
+    IL_IMAGE_MP3       = 0x0452, //!< MPEG-1 Audio Layer 3 - .mp3 extension
     IL_IMAGE_PCD       = 0x0427, //!< Kodak PhotoCD - .pcd extension
     IL_IMAGE_PCX       = 0x0428, //!< ZSoft PCX - .pcx extension
     IL_IMAGE_PIC       = 0x0429, //!< PIC - .pic extension
+    IL_IMAGE_PIX       = 0x043C, //!< PIX - .pix extension
     IL_IMAGE_PNG       = 0x042A, //!< Portable Network Graphics - .png extension
     IL_IMAGE_PNM       = 0x042B, //!< Portable Any Map - .pbm, .pgm, .ppm and .pnm extensions
+    IL_IMAGE_PSD       = 0x0439, //!< Adobe PhotoShop - .psd extension
+    IL_IMAGE_PSP       = 0x043B, //!< PaintShop Pro - .psp extension
+    IL_IMAGE_PXR       = 0x043D, //!< Pixar - .pxr extension
+    IL_IMAGE_RAW       = 0x0430, //!< Raw Image Data - any extension
+    IL_IMAGE_ROT       = 0x044E, //!< Homeworld 2 - Relic Texture - .rot extension
     IL_IMAGE_SGI       = 0x042C, //!< Silicon Graphics - .sgi, .bw, .rgb and .rgba extensions
+    IL_IMAGE_SUN       = 0x0446, //!< Sun Raster - .sun, .ras, .rs, .im1, .im8, .im24 and .im32 extensions
+    IL_IMAGE_TEXTURE   = 0x044F, //!< Medieval II: Total War Texture - .texture extension
     IL_IMAGE_TGA       = 0x042D, //!< TrueVision Targa File - .tga, .vda, .icb and .vst extensions
     IL_IMAGE_TIF       = 0x042E, //!< Tagged Image File Format - .tif and .tiff extensions
-    IL_IMAGE_CHEAD     = 0x042F, //!< C-Style Header - .h extension
-    IL_IMAGE_RAW       = 0x0430, //!< Raw Image Data - any extension
-    IL_IMAGE_MDL       = 0x0431, //!< Half-Life Model Texture - .mdl extension
-    IL_IMAGE_WAL       = 0x0432, //!< Quake 2 Texture - .wal extension
-    IL_IMAGE_LIF       = 0x0434, //!< Homeworld Texture - .lif extension
-    IL_IMAGE_MNG       = 0x0435, //!< Multiple-image Network Graphics - .mng extension
-    IL_IMAGE_JNG       = 0x0435, //!<
-    IL_IMAGE_GIF       = 0x0436, //!< Graphics Interchange Format - .gif extension
-    IL_IMAGE_DDS       = 0x0437, //!< DirectDraw Surface - .dds extension
-    IL_IMAGE_DCX       = 0x0438, //!< ZSoft Multi-PCX - .dcx extension
-    IL_IMAGE_PSD       = 0x0439, //!< Adobe PhotoShop - .psd extension
-    IL_IMAGE_EXIF      = 0x043A, //!<
-    IL_IMAGE_PSP       = 0x043B, //!< PaintShop Pro - .psp extension
-    IL_IMAGE_PIX       = 0x043C, //!< PIX - .pix extension
-    IL_IMAGE_PXR       = 0x043D, //!< Pixar - .pxr extension
-    IL_IMAGE_XPM       = 0x043E, //!< X Pixel Map - .xpm extension
-    IL_IMAGE_HDR       = 0x043F, //!< Radiance High Dynamic Range - .hdr extension
-    IL_IMAGE_ICNS      = 0x0440, //!< Macintosh Icon - .icns extension
-    IL_IMAGE_JP2       = 0x0441, //!< Jpeg 2000 - .jp2 extension
-    IL_IMAGE_EXR       = 0x0442, //!< OpenEXR - .exr extension
-    IL_IMAGE_WDP       = 0x0443, //!< Microsoft HD Photo - .wdp and .hdp extension
-    IL_IMAGE_VTF       = 0x0444, //!< Valve Texture Format - .vtf extension
-    IL_IMAGE_WBMP      = 0x0445, //!< Wireless Bitmap - .wbmp extension
-    IL_IMAGE_SUN       = 0x0446, //!< Sun Raster - .sun, .ras, .rs, .im1, .im8, .im24 and .im32 extensions
-    IL_IMAGE_IFF       = 0x0447, //!< Interchange File Format - .iff extension
     IL_IMAGE_TPL       = 0x0448, //!< Gamecube Texture - .tpl extension
-    IL_IMAGE_FITS      = 0x0449, //!< Flexible Image Transport System - .fit and .fits extensions
-    IL_IMAGE_DICOM     = 0x044A, //!< Digital Imaging and Communications in Medicine (DICOM) - .dcm and .dicom extensions
-    IL_IMAGE_IWI       = 0x044B, //!< Call of Duty Infinity Ward Image - .iwi extension
-    IL_IMAGE_BLP       = 0x044C, //!< Blizzard Texture Format - .blp extension
-    IL_IMAGE_FTX       = 0x044D, //!< Heavy Metal: FAKK2 Texture - .ftx extension
-    IL_IMAGE_ROT       = 0x044E, //!< Homeworld 2 - Relic Texture - .rot extension
-    IL_IMAGE_TEXTURE   = 0x044F, //!< Medieval II: Total War Texture - .texture extension
-    IL_IMAGE_DPX       = 0x0450, //!< Digital Picture Exchange - .dpx extension
     IL_IMAGE_UTX       = 0x0451, //!< Unreal (and Unreal Tournament) Texture - .utx extension
-    IL_IMAGE_MP3       = 0x0452, //!< MPEG-1 Audio Layer 3 - .mp3 extension
-    IL_IMAGE_KTX       = 0x0453, //!< Khronos Texture - .ktx extension
-} ILimage_type, ILencoding_format;
+    IL_IMAGE_VTF       = 0x0444, //!< Valve Texture Format - .vtf extension
+    IL_IMAGE_WAL       = 0x0432, //!< Quake 2 Texture - .wal extension
+    IL_IMAGE_WBMP      = 0x0445, //!< Wireless Bitmap - .wbmp extension
+    IL_IMAGE_WDP       = 0x0443, //!< Microsoft HD Photo - .wdp and .hdp extension
+    IL_IMAGE_XPM       = 0x043E, //!< X Pixel Map - .xpm extension
+
+} ILimage_type;
+
+typedef enum ILtexture_type {
+    // GL_TEXTURE_1D 0x0DE0
+    IL_TEXTURE_2D       = 0x0DE1, // GL_TEXTURE_2D
+    IL_TEXTURE_2D_ARRAY = 0x8C1A, // GL_TEXTURE_2D_ARRAY
+    IL_TEXTURE_3D       = 0x806F, // GL_TEXTURE_3D
+    IL_TEXTURE_CUBE_MAP = 0x8513, // GL_TEXTURE_CUBE_MAP
+    // GL_TEXTURE_CUBE_MAP_ARRAY_EXT 0x9009
+    //#define GL_TEXTURE_CUBE_MAP_POSITIVE_X 0x8515
+    //#define GL_TEXTURE_CUBE_MAP_NEGATIVE_X 0x8516
+    //#define GL_TEXTURE_CUBE_MAP_POSITIVE_Y 0x8517
+    //#define GL_TEXTURE_CUBE_MAP_NEGATIVE_Y 0x8518
+    //#define GL_TEXTURE_CUBE_MAP_POSITIVE_Z 0x8519
+    //#define GL_TEXTURE_CUBE_MAP_NEGATIVE_Z 0x851A
+} ILtexture_type;
+
+// clang-format on
+
+enum ILimage_attribute
+{
+    IL_IMAGE_TYPE,
+    IL_IMAGE_WIDTH,
+    IL_IMAGE_HEIGHT,
+    IL_IMAGE_FORMAT,
+    IL_IMAGE_STRIDE,
+    IL_IMAGE_SIZE_OF_DATA,
+    // IL_IMAGE_DATA,
+
+    IL_IMAGE_LAYER_COUNT,
 
 
-//#define IL_JASC_PAL 0x0475 //!< PaintShop Pro Palette
+    IL_IMAGE_PIXEL_BYTES,
+    IL_IMAGE_PIXEL_BITS,
 
-//#define IL_LIMIT(x, m, M) (x < m ? m : (x > M ? M : x))
-//#define IL_CLAMP(x)       IL_LIMIT(x, 0, 1)
+    IL_IMAGE_FRAME_COUNT,
+
+    IL_IMAGE_FRAME_OFFSET_X,
+    IL_IMAGE_FRAME_OFFSET_Y,
+    IL_IMAGE_FRAME_WIDTH,
+    IL_IMAGE_FRAME_HEIGHT,
+    IL_IMAGE_FRAME_DELAY,
+    IL_IMAGE_FRAME_TEXTURE,
+
+    IL_PALETTE_TYPE,
+    IL_PALETTE_SIZE,
+    IL_PALETTE_BPP,
+    IL_PALETTE_NUM_COLS,
+    IL_PALETTE_BASE_TYPE,
+};
+
+enum ILlayer_attribute
+{
+};
+
+// #define IL_JASC_PAL 0x0475 //!< PaintShop Pro Palette
+
+// #define IL_LIMIT(x, m, M) (x < m ? m : (x > M ? M : x))
+// #define IL_CLAMP(x)       IL_LIMIT(x, 0, 1)
 
 #define IL_VENDOR   0x1F00
 #define IL_LOAD_EXT 0x1F01
@@ -355,19 +431,35 @@ typedef enum ILimage_type
 
 
 // Attribute Bits
-//#define IL_ORIGIN_BIT          0x00000001
-//#define IL_FILE_BIT            0x00000002
-//#define IL_PAL_BIT             0x00000004
-//#define IL_FORMAT_BIT          0x00000008
-//#define IL_TYPE_BIT            0x00000010
-//#define IL_COMPRESS_BIT        0x00000020
-//#define IL_LOADFAIL_BIT        0x00000040
-//#define IL_FORMAT_SPECIFIC_BIT 0x00000080
-//#define IL_ALL_ATTRIB_BITS     0x000FFFFF
+// #define IL_ORIGIN_BIT          0x00000001
+// #define IL_FILE_BIT            0x00000002
+// #define IL_PAL_BIT             0x00000004
+// #define IL_FORMAT_BIT          0x00000008
+// #define IL_TYPE_BIT            0x00000010
+// #define IL_COMPRESS_BIT        0x00000020
+// #define IL_LOADFAIL_BIT        0x00000040
+// #define IL_FORMAT_SPECIFIC_BIT 0x00000080
+// #define IL_ALL_ATTRIB_BITS     0x000FFFFF
 
 
 
 // Error Types
+enum ILerror
+{
+    IL_OK = 0,
+
+    IL_ERROR_OUT_OF_MEMORY,
+    IL_ERROR_INVALID_OBJECT,
+    IL_ERROR_INVALID_PARAM,
+    IL_ERROR_INVALID_ENUM,
+
+    IL_ERROR_COLOR_FORMAT,
+    IL_ERROR_IMAGE_ENCODING,
+
+    IL_ERROR_OPEN_FILE,
+};
+
+/*
 #define IL_NO_ERROR             0x0000
 #define IL_INVALID_ENUM         0x0501
 #define IL_OUT_OF_MEMORY        0x0502
@@ -388,6 +480,7 @@ typedef enum ILimage_type
 #define IL_BAD_DIMENSIONS       0x0511
 #define IL_FILE_READ_ERROR      0x0512 // 05/12/2002: Addition by Sam.
 #define IL_FILE_WRITE_ERROR     0x0512
+*/
 
 #define IL_LIB_GIF_ERROR  0x05E1
 #define IL_LIB_JPEG_ERROR 0x05E2
@@ -530,23 +623,8 @@ enum ILaccess
 
 
 // Values
-#define IL_VERSION_NUM           0x0DE2
-#define IL_IMAGE_WIDTH           0x0DE4
-#define IL_IMAGE_HEIGHT          0x0DE5
-#define IL_IMAGE_DEPTH           0x0DE6
-#define IL_IMAGE_SIZE_OF_DATA    0x0DE7
-#define IL_IMAGE_BPP             0x0DE8
-#define IL_IMAGE_BYTES_PER_PIXEL 0x0DE8
-#define IL_IMAGE_BPP             0x0DE8
-#define IL_IMAGE_BITS_PER_PIXEL  0x0DE9
-#define IL_IMAGE_FORMAT          0x0DEA
-#define IL_IMAGE_TYPE            0x0DEB
+#define IL_VERSION_NUM 0x0DE2
 
-#define IL_PALETTE_TYPE      0x0DEC
-#define IL_PALETTE_SIZE      0x0DED
-#define IL_PALETTE_BPP       0x0DEE
-#define IL_PALETTE_NUM_COLS  0x0DEF
-#define IL_PALETTE_BASE_TYPE 0x0DF0
 
 #define IL_NUM_FACES   0x0DE1
 #define IL_NUM_IMAGES  0x0DF1
@@ -636,8 +714,30 @@ typedef enum ILseek
     IL_EOF      = -1,
 } ILseek;
 
+typedef ILuint(IL_APIENTRY* PFN_ReadFile)(ILhandle file, ILubyte* data, ILuint size, void* instance);
+typedef ILuint(IL_APIENTRY* PFN_WriteFile)(ILhandle file, const ILubyte* data, ILuint size, void* instance);
+typedef ILuint(IL_APIENTRY* PFN_SeekFile)(ILhandle file, ILuint pos, ILseek where, void* instance);
+typedef ILuint(IL_APIENTRY* PFN_TellFile)(ILhandle file, void* instance);
+typedef ILboolean(IL_APIENTRY* PFN_IsEOF)(ILhandle file, void* instance);
+
+typedef struct ILiostream
+{
+    PFN_ReadFile read;
+    PFN_WriteFile write;
+    PFN_SeekFile seek;
+    PFN_TellFile tell;
+    PFN_IsEOF eof;
+
+} ILiostream;
+
+IL_API void IL_APIENTRY ilSetInput(ILiostream* stream, void* instance);
+
+
+
+/*
+
 // Callback functions for file reading
-typedef void* ILhandle;
+
 typedef void(IL_APIENTRY* fCloseRProc)(ILhandle);
 typedef ILboolean(IL_APIENTRY* fEofProc)(ILhandle);
 typedef ILint(IL_APIENTRY* fGetcProc)(ILhandle);
@@ -661,14 +761,120 @@ typedef void(IL_APIENTRY* mFree)(const void* CONST_RESTRICT);
 // Registered format procedures
 typedef ILenum(IL_APIENTRY* IL_LOADPROC)(ILconst_string);
 typedef ILenum(IL_APIENTRY* IL_SAVEPROC)(ILconst_string);
+*/
+
+
 
 //
 // Functions
 //
 
-IL_API ILuint IL_APIENTRY ilCreateImage(ILuint width, ILuint height, ILuint depth, ILformat format);
+IL_API ILenum IL_APIENTRY ilInit();
+IL_API void IL_APIENTRY ilShutdown();
+
+//
+// Texture
+//
+
+// 创建纹理
+ILuint ilCreateTexture(ILtexture_type type, ILuint width, ILuint height, ILuint depth, ILformat format);
+
+// 删除纹理
+ILboolean ilDeleteTexture(ILuint id);
+
+enum
+{
+    IL_TEXTURE_TYPE,
+    IL_TEXTURE_MIPMAPS,
+
+    IL_TEXTURE_FORMAT,
+    IL_TEXTURE_WIDTH,
+    IL_TEXTURE_HEIGHT,
+    IL_TEXTURE_DEPTH,
+    IL_TEXTURE_STRIDE,
+    IL_TEXTURE_SLICE_SIZE,
+    IL_TEXTURE_DATA_SIZE,
+    // IL_TEXTURE_DATA,
+};
+
+IL_API ILint IL_APIENTRY ilGetTextureParameter(ILuint id, ILenum mode);
+
+
+IL_API ILint IL_APIENTRY ilGetTextureLevelParameter(ILuint id, ILuint level, ILenum mode);
+IL_API ILint64 IL_APIENTRY ilGetTextureLevelParameter64(ILuint id, ILuint level, ILenum mode);
+
+// 获取纹理数据
+IL_API ILubyte* IL_APIENTRY ilGetTextureData(ILuint id, ILuint level, ILuint depth);
+
+// 获取纹理调色板
+IL_API ILubyte* IL_APIENTRY ilGetTexturePalette(ILuint id);
+
+//
+// Layer
+//
+
+enum ILlayer_type
+{
+    IL_LAYER_IMAGE,
+    IL_LAYER_ANIMATION,
+};
+
+enum
+{
+    IL_LAYER_TYPE,
+    IL_LAYER_WIDTH,
+    IL_LAYER_HEIGHT,
+
+    // Image Layer
+    IL_LAYER_TEXTURE,
+
+    // Animation Layer
+    IL_LAYER_FRAME_COUNT,
+    // IL_LAYER_FRAME_TEXTURE,
+};
+
+// 创建层
+ILuint ilCreateLayer(ILlayer_type type, ILint x, ILint y, ILint width, ILint height);
+
+// 删除层
+ILboolean ilDeleteLayer(ILuint layer);
+
+// 添加层
+ILboolean ilAddLayer(ILuint image, ILuint pos, ILuint layer);
+
+// 获取层
+ILuint ilGetLayer(ILuint image, ILuint pos);
+
+// 设置层矩形
+ILboolean ilGetLayerRect(ILuint image, ILuint layer, ILint* x, ILint* y, ILint* w, ILint* h);
+
+// 设置层矩形
+ILboolean ilSetLayerRect(ILuint image, ILuint layer, ILint x, ILint y, ILint w, ILint h);
+
+ILuint ilGetLayerParameter(ILuint layer, ILenum mode);
+
+// ILuint ilGetLayerAnimationFrame(ILuint layer, ILuint frame);
+
+//
+// 帧数据
+//
+
+
+
+//
+// Image
+//
+
+// 创建图片
+IL_API ILuint IL_APIENTRY ilCreateImage(ILuint width, ILuint height, ILformat format);
+
+// 删除图片
 IL_API void IL_APIENTRY ilDeleteImage(ILuint image);
 // IL_API void IL_APIENTRY ilDeleteImages(ILuint* images, ILsizei count);
+
+// ilCreateImage2D
+// ilCreateImage3D
+// ilCreateImageCube
 
 IL_API ILboolean IL_APIENTRY ilIsImage(ILuint image);
 
@@ -676,17 +882,31 @@ IL_API ILboolean IL_APIENTRY ilIsImage(ILuint image);
 // 获取图片参数
 IL_API ILint IL_APIENTRY ilGetImageParameter(ILuint image, ILenum mode);
 
-IL_API ILubyte* IL_APIENTRY ilGetData(ILuint image);
+// 获取图片数据
+IL_API ILubyte* IL_APIENTRY ilGetImageData(ILuint image);
 
+// IL_API ILubyte* IL_APIENTRY ilGetImageData(ILuint image, ILuint level, );
+
+// 获取图片全局调色板数据
+IL_API ILubyte* IL_APIENTRY ilGetGlobalPalette(ILuint image);
+
+
+// 获取图片帧参数
+ILuint ilGetFrameParameter(ILuint image, ILuint frame, ILenum mode);
+
+// 获取帧数据
+IL_API ILubyte* IL_APIENTRY ilGetFrameData(ILuint image, ILuint frame);
+
+// 获取层数据
+IL_API ILubyte* IL_APIENTRY ilGetLayerData(ILuint image, ILuint layer);
 
 
 IL_API ILuint IL_APIENTRY ilLoad(ILconst_string filename, ILformat format);
 IL_API ILboolean IL_APIENTRY ilSave(ILuint image, ILconst_string filename, ILenum Type);
 
-
 // IL_API ILboolean IL_APIENTRY ilActiveImage(ILuint image, ILuint );
 IL_API ILboolean IL_APIENTRY ilActiveFace(ILuint image, ILuint face);
-IL_API ILboolean IL_APIENTRY ilActiveLayer(ILuint image, ILuint layer);
+// IL_API ILboolean IL_APIENTRY ilActiveLayer(ILuint image, ILuint layer);
 IL_API ILboolean IL_APIENTRY ilActiveMipmap(ILuint image, ILuint mipmap);
 
 IL_API ILboolean IL_APIENTRY ilBlit(

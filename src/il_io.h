@@ -23,15 +23,23 @@ typedef void* ILhandle;
 uint16_t le_conv16(uint16_t n);
 uint32_t le_conv32(uint32_t n);
 
+uint16_t be_conv16(uint16_t n);
+uint32_t be_conv32(uint32_t n);
 
-// 读写函数
+//
+// 默认读写函数
+//
 
 ILhandle ilOpenFile(ILconst_string filename, ILenum access);
 void ilCloseFile(ILhandle handle);
 
 ILuint ilReadFile(ILhandle handle, ILubyte* data, ILuint size);
 ILuint ilWriteFile(ILhandle handle, const ILubyte* data, ILuint size);
-ILuint ilSeekFile(ILhandle handle, ILuint pos, ILenum where);
+ILuint ilSeekFile(ILhandle handle, ILuint pos, ILseek where);
+ILuint ilTellFile(ILhandle handle);
+ILboolean ilIsEof(ILhandle handle);
+
+// ILubyte* ilLoadFile(ILhandle handle);
 
 #ifdef __cplusplus
 }

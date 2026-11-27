@@ -9,7 +9,7 @@ extern "C"
 #endif
 
 // allocate memory space.
-void* ilAlloc(size_t size)
+void* ilAlloc(ILsizei size)
 {
     return malloc(size);
 }

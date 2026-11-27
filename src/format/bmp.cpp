@@ -1,5 +1,5 @@
 ﻿#include "../il_core.h"
-#include "../il_io.h"
+#include "../il_image.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -71,7 +71,11 @@ typedef struct tagBITMAPINFO
 
 ILboolean ilCheckBmp(ILhandle file)
 {
-    return IL_TRUE;
+    ILubyte data[2];
+    ilSeekFile(file, 0, IL_SEEK_SET);
+    ilReadFile(file, data, sizeof(data));
+
+    return data[0] == 'B' && data[1] == 'M';
 }
 
 ILuint ilLoadBmp(ILhandle file)
@@ -79,6 +83,7 @@ ILuint ilLoadBmp(ILhandle file)
     BITMAPFILEHEADER bmFile;
     BITMAPINFOHEADER bmInfo;
 
+    ilSeekFile(file, 0, IL_SEEK_SET);
     ilReadFile(file, (ILubyte*) &bmFile, sizeof(bmFile));
     ilReadFile(file, (ILubyte*) &bmInfo, sizeof(bmInfo));
 
@@ -114,29 +119,27 @@ ILuint ilLoadBmp(ILhandle file)
         return 0;
     }
 
-        // 创建图像
-    ILuint id = ilCreateImage(bmInfo.biWidth, bmInfo.biHeight, 1, format);
-
+    // 创建图像
+    ILuint id       = ilCreateImage(bmInfo.biWidth, bmInfo.biHeight, format);
     ILImage* pImage = ilGetImage(id);
+    ILTexture* pTexture = ilGetTexturePtr(pImage->canvas);
 
     // 读取调色板
     if (bmInfo.biBitCount <= 8) {
-        int paletteCount     = 1 << bmInfo.biBitCount;
-        pImage->palette.type = IL_PAL_BGR32;
-        pImage->palette.size = sizeof(RGBQUAD) * paletteCount;
-        pImage->palette.data = (ILubyte*) ilAlloc(pImage->palette.size);
-        ilReadFile(file, pImage->palette.data, pImage->palette.size);
+        int paletteCount = 1 << bmInfo.biBitCount;
+        pTexture->palette  = ilCreatePalette(IL_PALETTE_BGR32, paletteCount, NULL);
+        ilReadFile(file, pTexture->palette->data, pTexture->palette->size);
     }
 
     // 读取图片数据
-    ilReadFile(file, pImage->buffer.data, pImage->buffer.size);
+    ilReadFile(file, pTexture->levels[0].buffers[0]->data, pTexture->levels[0].buffers[0]->size);
 
     return id;
 }
 
 ILenum ilSaveBmp(ILhandle file, const ILImage* image)
 {
-
+    return 0;
 }
 
 ILenum ilSaveBmp1(ILhandle file, int width, int height, int pixelbits, int stride, void* data, void* palette)
@@ -200,6 +203,8 @@ ILenum ilSaveBmp1(ILhandle file, int width, int height, int pixelbits, int strid
         // CGL_LOG("pixel align error.\n");
         return -1;
     }
+
+    return 0;
 }
 
 #ifdef __cplusplus

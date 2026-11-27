@@ -1,6 +1,6 @@
 ﻿#include "il_core.h"
 
-static ILenum _m_error = IL_NO_ERROR;   // 最后错误信息
+static ILenum _m_error = IL_OK;         // 最后错误信息
 
 static ILuint _m_addressAlignment = 16; // 地址对齐
 static ILuint _m_rowAlignment     = 4;  // 行对齐
@@ -33,11 +33,15 @@ IL_API ILint IL_APIENTRY ilGetInteger(ILenum mode)
     default:
         break;
     }
-    return IL_INVALID_PARAM;
+
+    ilSetError(IL_ERROR_INVALID_PARAM);
+    return 0;
 }
 
 IL_API void IL_APIENTRY ilGetIntegerv(ILenum mode, ILint* param)
 {
+
+    ilSetError(IL_ERROR_INVALID_PARAM);
 }
 
 #ifdef __cplusplus

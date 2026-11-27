@@ -16,7 +16,7 @@ extern "C"
 {
 #endif
 
-void* ilAlloc(size_t size); // allocate memory space.
+void* ilAlloc(ILsizei size); // allocate memory space.
 void ilFree(void* ptr);     // free up memory space.
 
 #ifdef __cplusplus

@@ -17,13 +17,13 @@ extern "C"
 #endif
 
 // 申请缓冲区
-ILboolean ilCreateBuffer(ILBuffer* buffer, ILuint width, ILuint height, ILuint depth, ILformat format, const ILvoid* data);
+ILBuffer* ilCreateBuffer(ILsizei size, const ILvoid* data);
+
+// 写入数据
+// ILboolean ilBufferData(ILBuffer* buffer, ILuint size, const ILvoid* data);
 
 // 释放缓冲区
 ILboolean ilDeleteBuffer(ILBuffer* buffer);
-
-// 返回缓冲区图像数据大小
-ILuint ilBufferSize(ILBuffer* buffer);
 
 #ifdef __cplusplus
 }
