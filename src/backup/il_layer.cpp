@@ -53,7 +53,7 @@ static ILboolean ilDeleteID(ILuint id)
     return IL_FALSE;
 }
 
-// 获取纹理指针
+// 获取层指针
 ILLayer* ilGetLayerPtr(ILuint id)
 {
     if (id < _m_layers.size() && _m_layers[id]) {
@@ -75,8 +75,8 @@ ILuint ilCreateLayer(ILlayer_type type, ILint x, ILint y, ILint width, ILint hei
     pLayer->type    = type;
     pLayer->x       = x;
     pLayer->y       = y;
-    pLayer->w       = width;
-    pLayer->h       = height;
+    pLayer->width   = width;
+    pLayer->height  = height;
 
     return id;
 }
@@ -113,6 +113,7 @@ ILboolean ilDeleteLayer(ILuint id)
     return IL_FALSE;
 }
 
+// 获取层参数
 ILuint ilGetLayerParameter(ILuint layer, ILenum mode)
 {
     ILLayer* pLayer = ilGetLayerPtr(layer);
@@ -121,9 +122,9 @@ ILuint ilGetLayerParameter(ILuint layer, ILenum mode)
         case IL_LAYER_TYPE:
             return pLayer->type;
         case IL_LAYER_WIDTH:
-            return pLayer->w;
+            return pLayer->width;
         case IL_LAYER_HEIGHT:
-            return pLayer->h;
+            return pLayer->height;
 
         // Image Layer
         case IL_LAYER_TEXTURE:
@@ -132,11 +133,11 @@ ILuint ilGetLayerParameter(ILuint layer, ILenum mode)
             }
 
         // Animation Layer
-        case IL_LAYER_FRAME_COUNT:
-            //return
-//            if (pLayer->type == IL_LAYER_IMAGE) {
-//                return pLayer->animation.count;
-//            }
+        // case IL_LAYER_FRAME_COUNT:
+            // return
+            //            if (pLayer->type == IL_LAYER_IMAGE) {
+            //                return pLayer->animation.count;
+            //            }
             //        case IL_LAYER_FRAME_TEXTURE:
             //            if (pLayer->type == IL_LAYER_IMAGE) {
             //                return pLayer->animation.frames[]
@@ -149,23 +150,23 @@ ILuint ilGetLayerParameter(ILuint layer, ILenum mode)
     return 0;
 }
 
-//ILuint ilGetLayerAnimationFrame(ILuint layer, ILuint frame)
+// ILuint ilGetLayerAnimationFrame(ILuint layer, ILuint frame)
 //{
-//    ILLayer* pLayer = ilGetLayerPtr(layer);
-//    if (pLayer) {
-//        switch (pLayer->type) {
-//        case IL_LAYER_IMAGE:
-//            return pLayer->texture;
-//            break;
-//        case IL_LAYER_ANIMATION:
-//            if (frame < pLayer->animation.count) {
-//                return pLayer->animation.frames[frame].texture;
-//            }
-//            break;
-//        }
-//    }
-//    return 0;
-//}
+//     ILLayer* pLayer = ilGetLayerPtr(layer);
+//     if (pLayer) {
+//         switch (pLayer->type) {
+//         case IL_LAYER_IMAGE:
+//             return pLayer->texture;
+//             break;
+//         case IL_LAYER_ANIMATION:
+//             if (frame < pLayer->animation.count) {
+//                 return pLayer->animation.frames[frame].texture;
+//             }
+//             break;
+//         }
+//     }
+//     return 0;
+// }
 
 #ifdef __cplusplus
 }

@@ -31,6 +31,7 @@ ILBuffer* ilCreateBuffer(ILsizei size, const ILvoid* data)
 ILboolean ilDeleteBuffer(ILBuffer* buffer)
 {
     if (buffer) {
+        buffer->size = 0xDEAD;
         ilFree(buffer);
         return IL_TRUE;
     }

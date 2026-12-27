@@ -12,28 +12,90 @@
 #include <limits.h>
 #include <stdio.h>
 
-#ifdef __cplusplus
-extern "C"
-{
-#endif
-
 // clang-format off
 
-typedef unsigned int   ILenum;
-typedef unsigned char  ILboolean;
-typedef unsigned int   ILbitfield;
-typedef signed char    ILbyte;
-typedef signed short   ILshort;
-typedef int     	   ILint;
-typedef size_t         ILsizei;
-typedef unsigned char  ILubyte;
-typedef unsigned short ILushort;
-typedef unsigned int   ILuint;
-typedef float          ILfloat;
-typedef float          ILclampf;
-typedef double         ILdouble;
-typedef double         ILclampd;
-typedef void           ILvoid;
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+//
+// Platform
+//
+
+// IL_DEPRECATED
+#if defined __GNUC__ && (__GNUC__ > 3 || (__GNUC__ == 3 && __GNUC_MINOR__ > 0))
+    // __attribute__((deprecated)) is supported by GCC 3.1 and later.
+    #define IL_DEPRECATED(D)    D __attribute__((deprecated))
+#elif defined _MSC_VER && _MSC_VER >= 1300
+    // __declspec(deprecated) is supported by MSVC 7.0 and later.
+    #define IL_DEPRECATED(D)    __declspec(deprecated) D
+#else
+    #define IL_DEPRECATED (D)   D
+#endif
+
+// IL_APIENTRY
+#if (_MSC_VER >= 800) || defined(_STDCALL_SUPPORTED) || defined(__BORLANDC__) || defined(__LCC__)
+    #define IL_APIENTRY         __stdcall
+    #define IL_PACKSTRUCT
+#elif defined(__GNUC__)
+    #ifdef __MINGW32__
+        #define IL_APIENTRY     __stdcall
+    #else
+        #define IL_APIENTRY
+    #endif
+    #define IL_PACKSTRUCT       __attribute__((packed))
+#else
+    #define IL_APIENTRY
+    #define IL_PACKSTRUCT
+#endif
+
+// IL_API
+#if defined(__LCC__)
+    #define IL_API              __stdcall
+#elif defined(_WIN32)
+    #ifdef IL_STATIC_LIB
+        #define IL_API
+    #else
+        #if defined(__GNUC__)
+            #define IL_API
+        #elif defined(_MSC_VER)
+            #ifdef _IL_BUILD_LIBRARY
+                #define IL_API  __declspec(dllexport)
+            #else
+                #define IL_API  __declspec(dllimport)
+            #endif
+        #endif
+    #endif
+#elif __APPLE__
+    #define IL_API extern
+#else
+    #define IL_API
+#endif
+
+//
+// typedef
+//
+
+typedef char            ILchar;
+typedef char*           ILstring;
+typedef const char*     ILconst_string;
+typedef void*           ILhandle;
+typedef size_t          ILsizei;
+
+typedef unsigned int    ILenum;
+typedef unsigned char   ILboolean;
+typedef unsigned int    ILbitfield;
+typedef signed char     ILbyte;
+typedef unsigned char   ILubyte;
+typedef signed short    ILshort;
+typedef unsigned short  ILushort;
+typedef int     	    ILint;
+typedef unsigned int    ILuint;
+typedef float           ILfloat;
+typedef float           ILclampf;
+typedef double          ILdouble;
+typedef double          ILclampd;
+typedef void            ILvoid;
 
 #ifdef _MSC_VER
     typedef __int64                ILint64;
@@ -43,10 +105,15 @@ typedef void           ILvoid;
     typedef long long unsigned int ILuint64;
 #endif
 
-typedef char        ILchar;
-typedef char*       ILstring;
-typedef const char* ILconst_string;
-typedef void*       ILhandle;
+#if defined(_M_X64) || defined(_M_AMD64) || defined(_M_IA64) || \
+    defined(__x86_64__) || defined(__x86_64) || defined(__amd64__) || defined(__amd64) || \
+    defined(_M_ARM64) || defined(__aarch64__)
+    typedef ILint64 ILintptr;
+    typedef ILint64 ILsizeiptr;
+#else
+    typedef ILint ILintptr;
+    typedef ILint ILsizeiptr;
+#endif
 
 #define IL_NONE  0
 #define IL_FALSE 0
@@ -248,7 +315,7 @@ typedef enum ILformat
     IL_FORMAT_GREEN             = 0x1904, // -GL_GREEN
     IL_FORMAT_BLUE              = 0x1905, // -GL_BLUE
     IL_FORMAT_ALPHA             = 0x1906, // -GL_ALPHA
-    IL_FORMAT_RG                = 0x8227, // -GL_RG
+    // IL_FORMAT_RG                = 0x8227, // -GL_RG
     IL_FORMAT_RGB               = 0x1907, // GL_RGB
     IL_FORMAT_RGBA              = 0x1908, // GL_RGBA
 
@@ -295,20 +362,8 @@ typedef enum ILchannel
 
 } ILchannel;
 
-// Palette types
-typedef enum ILpalette_type
-{
-    IL_PALETTE_NONE,
-    IL_PALETTE_RGB24,
-    IL_PALETTE_RGB32,
-    IL_PALETTE_RGBA32,
-    IL_PALETTE_BGR24,
-    IL_PALETTE_BGR32,
-    IL_PALETTE_BGRA32,
-} ILpalette_type;
-
 // Image types
-typedef enum ILimage_type
+typedef enum ILimage_encoding
 {
     IL_IMAGE_UNKNOWN   = 0x0000,
     IL_IMAGE_BLP       = 0x044C, //!< Blizzard Texture Format - .blp extension
@@ -365,7 +420,7 @@ typedef enum ILimage_type
     IL_IMAGE_WDP       = 0x0443, //!< Microsoft HD Photo - .wdp and .hdp extension
     IL_IMAGE_XPM       = 0x043E, //!< X Pixel Map - .xpm extension
 
-} ILimage_type;
+} ILimage_encoding, ILimage_format;
 
 typedef enum ILtexture_type {
     // GL_TEXTURE_1D 0x0DE0
@@ -374,102 +429,66 @@ typedef enum ILtexture_type {
     IL_TEXTURE_3D       = 0x806F, // GL_TEXTURE_3D
     IL_TEXTURE_CUBE_MAP = 0x8513, // GL_TEXTURE_CUBE_MAP
     // GL_TEXTURE_CUBE_MAP_ARRAY_EXT 0x9009
-    //#define GL_TEXTURE_CUBE_MAP_POSITIVE_X 0x8515
-    //#define GL_TEXTURE_CUBE_MAP_NEGATIVE_X 0x8516
-    //#define GL_TEXTURE_CUBE_MAP_POSITIVE_Y 0x8517
-    //#define GL_TEXTURE_CUBE_MAP_NEGATIVE_Y 0x8518
-    //#define GL_TEXTURE_CUBE_MAP_POSITIVE_Z 0x8519
-    //#define GL_TEXTURE_CUBE_MAP_NEGATIVE_Z 0x851A
+
 } ILtexture_type;
 
 // clang-format on
 
-enum ILimage_attribute
+
+
+// Values
+#define IL_VERSION 0x1F02
+
+#define IL_ADDRESS_ALIGNMENT  0x0E00 // 地址对齐
+#define IL_ROW_ALIGNMENT      0x0E01 // 行对齐
+#define IL_COLOR_QUANTIZATION 0x0640 // 颜色量化
+
+// 原点模式
+typedef enum ILorigin_mode
 {
-    IL_IMAGE_TYPE,
-    IL_IMAGE_WIDTH,
-    IL_IMAGE_HEIGHT,
-    IL_IMAGE_FORMAT,
-    IL_IMAGE_STRIDE,
-    IL_IMAGE_SIZE_OF_DATA,
-    // IL_IMAGE_DATA,
+    IL_ORIGIN_LOWER_LEFT = 0x8CA1,
+    IL_ORIGIN_UPPER_LEFT = 0x8CA2,
+} ILorigin_mode;
 
-    IL_IMAGE_LAYER_COUNT,
-
-
-    IL_IMAGE_PIXEL_BYTES,
-    IL_IMAGE_PIXEL_BITS,
-
-    IL_IMAGE_FRAME_COUNT,
-
-    IL_IMAGE_FRAME_OFFSET_X,
-    IL_IMAGE_FRAME_OFFSET_Y,
-    IL_IMAGE_FRAME_WIDTH,
-    IL_IMAGE_FRAME_HEIGHT,
-    IL_IMAGE_FRAME_DELAY,
-    IL_IMAGE_FRAME_TEXTURE,
-
-    IL_PALETTE_TYPE,
-    IL_PALETTE_SIZE,
-    IL_PALETTE_BPP,
-    IL_PALETTE_NUM_COLS,
-    IL_PALETTE_BASE_TYPE,
-};
-
-enum ILlayer_attribute
+// 帧清除模式
+typedef enum ILdisposal_mode
 {
-};
+    IL_DISPOSAL_NONE,       // No disposal specified
+    IL_DISPOSAL_DO_NOT,     // Leave image in place
+    IL_DISPOSAL_BACKGROUND, // Set area too background color
+    IL_DISPOSAL_PREVIOUS,   // Restore to previous content
+} ILdisposal_mode;
 
-// #define IL_JASC_PAL 0x0475 //!< PaintShop Pro Palette
+// 颜色量化
+typedef enum ILcolor_quant
+{
+    IL_COLOR_QUANT_DEFAULT,
+    IL_COLOR_QUANT_WU,
 
-// #define IL_LIMIT(x, m, M) (x < m ? m : (x > M ? M : x))
-// #define IL_CLAMP(x)       IL_LIMIT(x, 0, 1)
-
-#define IL_VENDOR   0x1F00
-#define IL_LOAD_EXT 0x1F01
-#define IL_SAVE_EXT 0x1F02
-
-
-// Attribute Bits
-// #define IL_ORIGIN_BIT          0x00000001
-// #define IL_FILE_BIT            0x00000002
-// #define IL_PAL_BIT             0x00000004
-// #define IL_FORMAT_BIT          0x00000008
-// #define IL_TYPE_BIT            0x00000010
-// #define IL_COMPRESS_BIT        0x00000020
-// #define IL_LOADFAIL_BIT        0x00000040
-// #define IL_FORMAT_SPECIFIC_BIT 0x00000080
-// #define IL_ALL_ATTRIB_BITS     0x000FFFFF
-
-
+} ILcolor_quant;
 
 // Error Types
 enum ILerror
 {
     IL_OK = 0,
 
-    IL_ERROR_OUT_OF_MEMORY,
-    IL_ERROR_INVALID_OBJECT,
-    IL_ERROR_INVALID_PARAM,
-    IL_ERROR_INVALID_ENUM,
+    IL_ERROR_OUT_OF_MEMORY = 0x0500, // 内存不足
+    IL_ERROR_INVALID_OBJECT,         // 无效的对象
+    IL_ERROR_INVALID_ENUM,           // 无效的枚举
+    IL_ERROR_INVALID_PARAM,          // 无效的参数
 
-    IL_ERROR_COLOR_FORMAT,
-    IL_ERROR_IMAGE_ENCODING,
+    IL_ERROR_COLOR_FORMAT,           // 颜色格式错误
+    IL_ERROR_IMAGE_FORMAT,           // 图片格式错误
 
-    IL_ERROR_OPEN_FILE,
+    IL_ERROR_IMAGE_ENCODER,          // 编码器错误。图片的编码库错误。
+    IL_ERROR_IMAGE_DECODER,          // 解码器错误。图片的解码库错误。
+
+    IL_ERROR_FILE_OPEN,              // 文件打开错误
+    IL_ERROR_FILE_CREATE,            // 文件创建错误
+    // IL_ERROR_FILE_IS_EXISTS, // 文件已经存在
 };
 
 /*
-#define IL_NO_ERROR             0x0000
-#define IL_INVALID_ENUM         0x0501
-#define IL_OUT_OF_MEMORY        0x0502
-#define IL_FORMAT_NOT_SUPPORTED 0x0503
-#define IL_INTERNAL_ERROR       0x0504
-#define IL_INVALID_VALUE        0x0505
-#define IL_ILLEGAL_OPERATION    0x0506
-#define IL_ILLEGAL_FILE_VALUE   0x0507
-#define IL_INVALID_FILE_HEADER  0x0508
-#define IL_INVALID_PARAM        0x0509
 #define IL_COULD_NOT_OPEN_FILE  0x050A
 #define IL_INVALID_EXTENSION    0x050B
 #define IL_FILE_ALREADY_EXISTS  0x050C
@@ -492,23 +511,6 @@ enum ILerror
 #define IL_UNKNOWN_ERROR  0x05FF
 
 
-// Origin Definitions
-#define IL_ORIGIN_SET        0x0600
-#define IL_ORIGIN_LOWER_LEFT 0x0601
-#define IL_ORIGIN_UPPER_LEFT 0x0602
-#define IL_ORIGIN_MODE       0x0603
-
-
-// Format and Type Mode Definitions
-#define IL_FORMAT_SET  0x0610
-#define IL_FORMAT_MODE 0x0611
-#define IL_TYPE_SET    0x0612
-#define IL_TYPE_MODE   0x0613
-
-
-// File definitions
-#define IL_FILE_OVERWRITE 0x0620
-#define IL_FILE_MODE      0x0621
 
 enum ILaccess
 {
@@ -516,195 +518,60 @@ enum ILaccess
     IL_IO_WRITE,
 };
 
-// Palette definitions
-#define IL_CONV_PAL 0x0630
-
-
-// Load fail definitions
-#define IL_DEFAULT_ON_FAIL 0x0632
-
-
 // Key color and alpha definitions
-#define IL_USE_KEY_COLOR 0x0635
-#define IL_BLIT_BLEND    0x0636
-
-
-// Interlace definitions
-#define IL_SAVE_INTERLACED 0x0639
-#define IL_INTERLACE_MODE  0x063A
-
-
-// Quantization definitions
-#define IL_QUANTIZATION_MODE 0x0640
-#define IL_WU_QUANT          0x0641
-#define IL_NEU_QUANT         0x0642
-#define IL_NEU_QUANT_SAMPLE  0x0643
-#define IL_MAX_QUANT_INDEXS  0x0644 // XIX : ILint : Maximum number of colors to reduce to, default of 256. and has a range of 2-256
-#define IL_MAX_QUANT_INDICES 0x0644 // Redefined, since the above #define is misspelled
-
-
-// Hints
-#define IL_FASTEST          0x0660
-#define IL_LESS_MEM         0x0661
-#define IL_DONT_CARE        0x0662
-#define IL_MEM_SPEED_HINT   0x0665
-#define IL_USE_COMPRESSION  0x0666
-#define IL_NO_COMPRESSION   0x0667
-#define IL_COMPRESSION_HINT 0x0668
-
+// #define IL_USE_KEY_COLOR 0x0635
+// #define IL_BLIT_BLEND    0x0636
 
 // Compression
-#define IL_NVIDIA_COMPRESS 0x0670
-#define IL_SQUISH_COMPRESS 0x0671
-
-
-// Subimage types
-#define IL_SUB_NEXT   0x0680
-#define IL_SUB_MIPMAP 0x0681
-#define IL_SUB_LAYER  0x0682
-
+// #define IL_NVIDIA_COMPRESS 0x0670
+// #define IL_SQUISH_COMPRESS 0x0671
 
 // Compression definitions
-#define IL_COMPRESS_MODE 0x0700
-#define IL_COMPRESS_NONE 0x0701
-#define IL_COMPRESS_RLE  0x0702
-#define IL_COMPRESS_LZO  0x0703
-#define IL_COMPRESS_ZLIB 0x0704
-
+// #define IL_COMPRESS_MODE 0x0700
+// #define IL_COMPRESS_NONE 0x0701
+// #define IL_COMPRESS_RLE  0x0702
+// #define IL_COMPRESS_LZO  0x0703
+// #define IL_COMPRESS_ZLIB 0x0704
 
 // File format-specific values
-#define IL_TGA_CREATE_STAMP        0x0710
-#define IL_JPG_QUALITY             0x0711
-#define IL_PNG_INTERLACE           0x0712
-#define IL_TGA_RLE                 0x0713
-#define IL_BMP_RLE                 0x0714
-#define IL_SGI_RLE                 0x0715
-#define IL_TGA_ID_STRING           0x0717
-#define IL_TGA_AUTHNAME_STRING     0x0718
-#define IL_TGA_AUTHCOMMENT_STRING  0x0719
-#define IL_PNG_AUTHNAME_STRING     0x071A
-#define IL_PNG_TITLE_STRING        0x071B
-#define IL_PNG_DESCRIPTION_STRING  0x071C
-#define IL_TIF_DESCRIPTION_STRING  0x071D
-#define IL_TIF_HOSTCOMPUTER_STRING 0x071E
-#define IL_TIF_DOCUMENTNAME_STRING 0x071F
-#define IL_TIF_AUTHNAME_STRING     0x0720
-#define IL_JPG_SAVE_FORMAT         0x0721
-#define IL_CHEAD_HEADER_STRING     0x0722
-#define IL_PCD_PICNUM              0x0723
-#define IL_PNG_ALPHA_INDEX         0x0724 // currently has no effect!
-#define IL_JPG_PROGRESSIVE         0x0725
-#define IL_VTF_COMP                0x0726
-
+// #define IL_TGA_CREATE_STAMP        0x0710
+#define IL_JPG_QUALITY 0x0711
+// #define IL_PNG_INTERLACE           0x0712
+// #define IL_TGA_RLE                 0x0713
+// #define IL_BMP_RLE                 0x0714
+// #define IL_SGI_RLE                 0x0715
+// #define IL_TGA_ID_STRING           0x0717
+// #define IL_TGA_AUTHNAME_STRING     0x0718
+// #define IL_TGA_AUTHCOMMENT_STRING  0x0719
+// #define IL_PNG_AUTHNAME_STRING     0x071A
+// #define IL_PNG_TITLE_STRING        0x071B
+// #define IL_PNG_DESCRIPTION_STRING  0x071C
+// #define IL_TIF_DESCRIPTION_STRING  0x071D
+// #define IL_TIF_HOSTCOMPUTER_STRING 0x071E
+// #define IL_TIF_DOCUMENTNAME_STRING 0x071F
+// #define IL_TIF_AUTHNAME_STRING     0x0720
+// #define IL_JPG_SAVE_FORMAT         0x0721
+// #define IL_CHEAD_HEADER_STRING     0x0722
+// #define IL_PCD_PICNUM              0x0723
+// #define IL_PNG_ALPHA_INDEX         0x0724 // currently has no effect!
+// #define IL_JPG_PROGRESSIVE         0x0725
+// #define IL_VTF_COMP                0x0726
 
 // DXTC definitions
-#define IL_DXTC_FORMAT      0x0705
-#define IL_DXT1             0x0706
-#define IL_DXT2             0x0707
-#define IL_DXT3             0x0708
-#define IL_DXT4             0x0709
-#define IL_DXT5             0x070A
-#define IL_DXT_NO_COMP      0x070B
-#define IL_KEEP_DXTC_DATA   0x070C
-#define IL_DXTC_DATA_FORMAT 0x070D
-#define IL_3DC              0x070E
-#define IL_RXGB             0x070F
-#define IL_ATI1N            0x0710
-#define IL_DXT1A            0x0711 // Normally the same as IL_DXT1, except for nVidia Texture Tools.
+// #define IL_DXTC_FORMAT      0x0705
+// #define IL_DXT1             0x0706
+// #define IL_DXT2             0x0707
+// #define IL_DXT3             0x0708
+// #define IL_DXT4             0x0709
+// #define IL_DXT5             0x070A
+// #define IL_DXT_NO_COMP      0x070B
+// #define IL_KEEP_DXTC_DATA   0x070C
+// #define IL_DXTC_DATA_FORMAT 0x070D
+// #define IL_3DC              0x070E
+// #define IL_RXGB             0x070F
+// #define IL_ATI1N            0x0710
+// #define IL_DXT1A            0x0711 // Normally the same as IL_DXT1, except for nVidia Texture Tools.
 
-// Environment map definitions
-#define IL_CUBEMAP_POSITIVEX 0x00000400
-#define IL_CUBEMAP_NEGATIVEX 0x00000800
-#define IL_CUBEMAP_POSITIVEY 0x00001000
-#define IL_CUBEMAP_NEGATIVEY 0x00002000
-#define IL_CUBEMAP_POSITIVEZ 0x00004000
-#define IL_CUBEMAP_NEGATIVEZ 0x00008000
-#define IL_SPHEREMAP         0x00010000
-
-
-// Values
-#define IL_VERSION_NUM 0x0DE2
-
-
-#define IL_NUM_FACES   0x0DE1
-#define IL_NUM_IMAGES  0x0DF1
-#define IL_NUM_MIPMAPS 0x0DF2
-#define IL_NUM_LAYERS  0x0DF3
-
-#define IL_ACTIVE_IMAGE  0x0DF4
-#define IL_ACTIVE_MIPMAP 0x0DF5
-#define IL_ACTIVE_LAYER  0x0DF6
-#define IL_ACTIVE_FACE   0x0E00
-
-#define IL_CUR_IMAGE       0x0DF7
-#define IL_IMAGE_DURATION  0x0DF8
-#define IL_IMAGE_PLANESIZE 0x0DF9
-#define IL_IMAGE_BPC       0x0DFA
-#define IL_IMAGE_OFFX      0x0DFB
-#define IL_IMAGE_OFFY      0x0DFC
-#define IL_IMAGE_CUBEFLAGS 0x0DFD
-#define IL_IMAGE_ORIGIN    0x0DFE
-#define IL_IMAGE_CHANNELS  0x0DFF
-
-#define IL_ADDRESS_ALIGNMENT 0x0E00
-#define IL_ROW_ALIGNMENT     0x0E01
-
-
-#if defined __GNUC__ && (__GNUC__ > 3 || (__GNUC__ == 3 && __GNUC_MINOR__ > 0))
-    // __attribute__((deprecated)) is supported by GCC 3.1 and later.
-    #define DEPRECATED(D) D __attribute__((deprecated))
-#elif defined _MSC_VER && _MSC_VER >= 1300
-    // __declspec(deprecated) is supported by MSVC 7.0 and later.
-    #define DEPRECATED(D) __declspec(deprecated) D
-#else
-    #define DEPRECATED (D) D
-#endif
-
-//
-// Section shamelessly modified from the glut header.
-//
-
-// This is from Win32's <windef.h>
-#if (_MSC_VER >= 800) || defined(_STDCALL_SUPPORTED) || defined(__BORLANDC__) || defined(__LCC__)
-    #define IL_APIENTRY __stdcall
-    #define IL_PACKSTRUCT
-// #elif defined(linux) || defined(MACOSX) || defined(__CYGWIN__) //fix bug 840364
-#elif defined(__GNUC__)
-    // this should work for any of the above commented platforms
-    // plus any platform using GCC
-    #ifdef __MINGW32__
-        #define IL_APIENTRY __stdcall
-    #else
-        #define IL_APIENTRY
-    #endif
-    #define IL_PACKSTRUCT __attribute__((packed))
-#else
-    #define IL_APIENTRY
-    #define IL_PACKSTRUCT
-#endif
-
-// This is from Win32's <wingdi.h> and <winnt.h>
-#if defined(__LCC__)
-    #define IL_API __stdcall
-#elif defined(_WIN32) // changed 20031221 to fix bug 840421
-    #ifdef IL_STATIC_LIB
-        #define IL_API
-    #else
-        #if defined(__GNUC__)
-            #define IL_API
-        #elif defined(_MSC_VER)
-            #ifdef _IL_BUILD_LIBRARY
-                #define IL_API __declspec(dllexport)
-            #else
-                #define IL_API __declspec(dllimport)
-            #endif
-        #endif
-    #endif
-#elif __APPLE__
-    #define IL_API extern
-#else
-    #define IL_API
-#endif
 
 typedef enum ILseek
 {
@@ -733,59 +600,72 @@ typedef struct ILiostream
 IL_API void IL_APIENTRY ilSetInput(ILiostream* stream, void* instance);
 
 
-
-/*
-
-// Callback functions for file reading
-
-typedef void(IL_APIENTRY* fCloseRProc)(ILhandle);
-typedef ILboolean(IL_APIENTRY* fEofProc)(ILhandle);
-typedef ILint(IL_APIENTRY* fGetcProc)(ILhandle);
-typedef ILhandle(IL_APIENTRY* fOpenRProc)(ILconst_string);
-typedef ILint(IL_APIENTRY* fReadProc)(void*, ILuint, ILuint, ILhandle);
-typedef ILint(IL_APIENTRY* fSeekRProc)(ILhandle, ILint, ILint);
-typedef ILint(IL_APIENTRY* fTellRProc)(ILhandle);
-
-// Callback functions for file writing
-typedef void(IL_APIENTRY* fCloseWProc)(ILhandle);
-typedef ILhandle(IL_APIENTRY* fOpenWProc)(ILconst_string);
-typedef ILint(IL_APIENTRY* fPutcProc)(ILubyte, ILhandle);
-typedef ILint(IL_APIENTRY* fSeekWProc)(ILhandle, ILint, ILint);
-typedef ILint(IL_APIENTRY* fTellWProc)(ILhandle);
-typedef ILint(IL_APIENTRY* fWriteProc)(const void*, ILuint, ILuint, ILhandle);
-
-// Callback functions for allocation and deallocation
-typedef void*(IL_APIENTRY* mAlloc)(const ILsizei);
-typedef void(IL_APIENTRY* mFree)(const void* CONST_RESTRICT);
-
-// Registered format procedures
-typedef ILenum(IL_APIENTRY* IL_LOADPROC)(ILconst_string);
-typedef ILenum(IL_APIENTRY* IL_SAVEPROC)(ILconst_string);
-*/
-
-
-
-//
-// Functions
-//
+//------------------------------------------------------------------------------
+// API
+//------------------------------------------------------------------------------
 
 IL_API ILenum IL_APIENTRY ilInit();
 IL_API void IL_APIENTRY ilShutdown();
 
 //
+// Global
+//
+
+// 获取最后错误信息
+IL_API ILenum IL_APIENTRY ilGetError();
+
+IL_API ILint IL_APIENTRY ilGetInteger(ILenum mode);
+IL_API void IL_APIENTRY ilGetIntegerv(ILenum mode, ILint* param);
+
+IL_API void IL_APIENTRY ilSetInteger(ILenum mode, ILint value);
+IL_API void IL_APIENTRY ilSetIntegerv(ILenum mode, ILint* param);
+
+// 获取像素格式的位数
+IL_API ILuint IL_APIENTRY ilFormatBits(ILformat format);
+
+// 获取像素格式的通道数量
+IL_API int IL_APIENTRY ilFormatChannels(ILformat format);
+
+// 计算行对齐
+IL_API ILuint IL_APIENTRY ilFormatRowStride(ILformat format, ILuint width, ILuint align);
+
+
+//
+// 调色板
+//
+
+// Palette types
+typedef enum ILpalette_type
+{
+    IL_PALETTE_NONE,
+    IL_PALETTE_RGB24,
+    IL_PALETTE_RGB32,
+    IL_PALETTE_RGBA32,
+    IL_PALETTE_BGR24,
+    IL_PALETTE_BGR32,
+    IL_PALETTE_BGRA32,
+} ILpalette_type;
+
+// 调色板属性
+typedef enum ILpalette_attributes
+{
+    IL_PALETTE_TYPE = 0x1200,
+    IL_PALETTE_COUNT,
+    IL_PALETTE_DATA_SIZE,
+} ILpalette_attributes;
+
+// 返回调色板格式的位数
+ILuint ilPaletteBits(ILpalette_type type);
+
+//
 // Texture
 //
 
-// 创建纹理
-ILuint ilCreateTexture(ILtexture_type type, ILuint width, ILuint height, ILuint depth, ILformat format);
-
-// 删除纹理
-ILboolean ilDeleteTexture(ILuint id);
-
-enum
+// 纹理属性
+typedef enum ILtexture_attributes
 {
-    IL_TEXTURE_TYPE,
-    IL_TEXTURE_MIPMAPS,
+    IL_TEXTURE_TYPE = 0x1000,
+    IL_TEXTURE_MIPMAP_LEVELS,
 
     IL_TEXTURE_FORMAT,
     IL_TEXTURE_WIDTH,
@@ -795,119 +675,166 @@ enum
     IL_TEXTURE_SLICE_SIZE,
     IL_TEXTURE_DATA_SIZE,
     // IL_TEXTURE_DATA,
-};
 
-IL_API ILint IL_APIENTRY ilGetTextureParameter(ILuint id, ILenum mode);
+    IL_TEXTURE_COMPRESSED,
+    IL_TEXTURE_COMPARE_MODE,
+    IL_TEXTURE_COMPRESSED_SIZE,
 
+    IL_TEXTURE_CUBE_MAP_POSITIVE_X = 0,
+    IL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+    IL_TEXTURE_CUBE_MAP_POSITIVE_Y,
+    IL_TEXTURE_CUBE_MAP_NEGATIVE_Y,
+    IL_TEXTURE_CUBE_MAP_POSITIVE_Z,
+    IL_TEXTURE_CUBE_MAP_NEGATIVE_Z,
 
-IL_API ILint IL_APIENTRY ilGetTextureLevelParameter(ILuint id, ILuint level, ILenum mode);
-IL_API ILint64 IL_APIENTRY ilGetTextureLevelParameter64(ILuint id, ILuint level, ILenum mode);
+} ILtexture_attributes;
+
+// 创建纹理
+ILuint ilCreateTexture(ILtexture_type type, ILuint width, ILuint height, ILuint depth, ILformat format);
+
+// 删除纹理
+ILboolean ilDeleteTexture(ILuint texture);
+
+// 获取纹理参数
+IL_API ILint IL_APIENTRY ilGetTextureParameter(ILuint texture, ILenum mode);
+
+// 获取纹理 Mipmaps 层参数
+IL_API ILint IL_APIENTRY ilGetTextureLevelParameter(ILuint texture, ILuint level, ILenum mode);
+IL_API ILint64 IL_APIENTRY ilGetTextureLevelParameter64(ILuint texture, ILuint level, ILenum mode);
 
 // 获取纹理数据
-IL_API ILubyte* IL_APIENTRY ilGetTextureData(ILuint id, ILuint level, ILuint depth);
+IL_API ILubyte* IL_APIENTRY ilGetTextureData(ILuint texture, ILuint level, ILuint slice);
 
-// 获取纹理调色板
-IL_API ILubyte* IL_APIENTRY ilGetTexturePalette(ILuint id);
+// IL_API ILubyte* IL_APIENTRY ilMapTexture(ILuint texture, ILuint level, ILuint slice);
+// IL_API void IL_APIENTRY ilUnmapTexture(ILuint texture);
 
-//
-// Layer
-//
+// 获取纹理调色板数据
+IL_API ILubyte* IL_APIENTRY ilGetTexturePalette(ILuint texture);
 
-enum ILlayer_type
-{
-    IL_LAYER_IMAGE,
-    IL_LAYER_ANIMATION,
-};
+// 设置纹理调色板
+IL_API ILboolean IL_APIENTRY ilSetTexturePalette(ILuint texture, ILpalette_type type, ILuint size, const ILvoid* data);
 
-enum
-{
-    IL_LAYER_TYPE,
-    IL_LAYER_WIDTH,
-    IL_LAYER_HEIGHT,
+// 根据格式读取调色板
+IL_API ILsizei IL_APIENTRY ilReadTexturePalette(ILuint texture, ILpalette_type format, ILubyte* palette);
 
-    // Image Layer
-    IL_LAYER_TEXTURE,
-
-    // Animation Layer
-    IL_LAYER_FRAME_COUNT,
-    // IL_LAYER_FRAME_TEXTURE,
-};
-
-// 创建层
-ILuint ilCreateLayer(ILlayer_type type, ILint x, ILint y, ILint width, ILint height);
-
-// 删除层
-ILboolean ilDeleteLayer(ILuint layer);
-
-// 添加层
-ILboolean ilAddLayer(ILuint image, ILuint pos, ILuint layer);
-
-// 获取层
-ILuint ilGetLayer(ILuint image, ILuint pos);
-
-// 设置层矩形
-ILboolean ilGetLayerRect(ILuint image, ILuint layer, ILint* x, ILint* y, ILint* w, ILint* h);
-
-// 设置层矩形
-ILboolean ilSetLayerRect(ILuint image, ILuint layer, ILint x, ILint y, ILint w, ILint h);
-
-ILuint ilGetLayerParameter(ILuint layer, ILenum mode);
-
-// ILuint ilGetLayerAnimationFrame(ILuint layer, ILuint frame);
-
-//
-// 帧数据
-//
-
-
+IL_API void IL_APIENTRY ilReadPixels(
+    ILuint texture,
+    ILint x, ILint y, ILint z,
+    ILuint width, ILuint height, ILuint depth,
+    ILenum format, void* Data
+);
 
 //
 // Image
 //
 
+typedef enum ILimage_mode
+{
+    IL_IMAGE_MODE_LAYERD,
+    IL_IMAGE_MODE_ANIMATED,
+    IL_IMAGE_MODE_ATLAS,
+    IL_IMAGE_MODE_VECTOR,
+} ILimage_mode;
+
+typedef enum ILimage_attributes
+{
+    IL_IMAGE_TYPE = 0x1600,
+    IL_IMAGE_MODE,
+    IL_IMAGE_ORIGIN,
+    IL_IMAGE_WIDTH,
+    IL_IMAGE_HEIGHT,
+    IL_IMAGE_FORMAT,
+    IL_IMAGE_STRIDE,
+    IL_IMAGE_SIZE_OF_DATA,
+    // IL_IMAGE_DATA,
+
+    IL_IMAGE_LAYER_COUNT, // 层数量
+    IL_IMAGE_FRAME_COUNT, // 帧数量
+
+    IL_FRAME_OFFSET_X = 0x1200,
+    IL_FRAME_OFFSET_Y,
+    IL_FRAME_WIDTH,
+    IL_FRAME_HEIGHT,
+    IL_FRAME_TEXTURE,  // 帧纹理
+    IL_FRAME_DURATION, // 帧时长
+    IL_FRAME_DISPOSAL, // 帧清除模式
+
+    IL_LAYER_OFFSET_X = 0x1200,
+    IL_LAYER_OFFSET_Y,
+    IL_LAYER_WIDTH,
+    IL_LAYER_HEIGHT,
+    IL_LAYER_TEXTURE,
+    IL_LAYER_BLEND, // 层混合模式
+
+} ILimage_attributes;
+
 // 创建图片
-IL_API ILuint IL_APIENTRY ilCreateImage(ILuint width, ILuint height, ILformat format);
+IL_API ILuint IL_APIENTRY ilCreateImage(ILuint width, ILuint height, ILformat format, ILuint layers, ILenum usage);
 
 // 删除图片
-IL_API void IL_APIENTRY ilDeleteImage(ILuint image);
+IL_API ILboolean IL_APIENTRY ilDeleteImage(ILuint image);
 // IL_API void IL_APIENTRY ilDeleteImages(ILuint* images, ILsizei count);
 
-// ilCreateImage2D
-// ilCreateImage3D
-// ilCreateImageCube
-
+// 判断是否图片
 IL_API ILboolean IL_APIENTRY ilIsImage(ILuint image);
 
-
-// 获取图片参数
-IL_API ILint IL_APIENTRY ilGetImageParameter(ILuint image, ILenum mode);
+// 判断图片是否动画
+IL_API ILboolean IL_APIENTRY ilIsAnimation(ILuint image);
 
 // 获取图片数据
-IL_API ILubyte* IL_APIENTRY ilGetImageData(ILuint image);
-
-// IL_API ILubyte* IL_APIENTRY ilGetImageData(ILuint image, ILuint level, );
+// IL_API ILubyte* IL_APIENTRY ilGetImageData(ILuint image);
 
 // 获取图片全局调色板数据
 IL_API ILubyte* IL_APIENTRY ilGetGlobalPalette(ILuint image);
 
 
+// 获取图片参数
+IL_API ILint IL_APIENTRY ilGetImageParameter(ILuint image, ILenum mode);
+
+// 设置图片参数
+IL_API ILboolean IL_APIENTRY ilSetImageParameter(ILuint image, ILenum mode, ILint value);
+
+
+//------------------------------------------------------------------------------
+
+// 添加层
+ILuint ilAddLayer(ILuint image, ILuint pos);
+
+// 获取层
+// ILuint ilGetLayer(ILuint image, ILuint pos);
+
+// ILuint ilSetLayerTexture(ILuint image, ILuint layer, ILuint texture);
+
+// 获取层参数
+ILint ilGetLayerParameter(ILuint image, ILuint layer, ILenum mode);
+
+// 设置层参数
+ILboolean ilSetLayerParameter(ILuint image, ILuint layer, ILenum mode, ILint value);
+
+
+//------------------------------------------------------------------------------
+
+// 添加帧
+ILuint ilAddFrame(ILuint image, ILuint pos);
+
 // 获取图片帧参数
 ILuint ilGetFrameParameter(ILuint image, ILuint frame, ILenum mode);
+
+// 获取图片帧参数
+ILboolean ilSetFrameParameter(ILuint image, ILuint frame, ILenum mode, ILint value);
 
 // 获取帧数据
 IL_API ILubyte* IL_APIENTRY ilGetFrameData(ILuint image, ILuint frame);
 
-// 获取层数据
-IL_API ILubyte* IL_APIENTRY ilGetLayerData(ILuint image, ILuint layer);
 
+//------------------------------------------------------------------------------
 
 IL_API ILuint IL_APIENTRY ilLoad(ILconst_string filename, ILformat format);
 IL_API ILboolean IL_APIENTRY ilSave(ILuint image, ILconst_string filename, ILenum Type);
 
-// IL_API ILboolean IL_APIENTRY ilActiveImage(ILuint image, ILuint );
-IL_API ILboolean IL_APIENTRY ilActiveFace(ILuint image, ILuint face);
-// IL_API ILboolean IL_APIENTRY ilActiveLayer(ILuint image, ILuint layer);
-IL_API ILboolean IL_APIENTRY ilActiveMipmap(ILuint image, ILuint mipmap);
+/*
+
+// ilLoadAnimation()
 
 IL_API ILboolean IL_APIENTRY ilBlit(
     ILuint dest, ILint destX, ILint destY, ILint destZ,
@@ -932,16 +859,6 @@ IL_API ILboolean IL_APIENTRY ilEnable(ILenum Mode);
 IL_API void IL_APIENTRY ilSetPixels(ILint XOff, ILint YOff, ILint ZOff, ILuint Width, ILuint Height, ILuint Depth, ILenum Format, ILenum Type, void* Data);
 
 // IL_API ILubyte* IL_APIENTRY ilGetAlpha(ILenum Type);
-
-IL_API ILint IL_APIENTRY ilGetInteger(ILenum mode);
-IL_API void IL_APIENTRY ilGetIntegerv(ILenum mode, ILint* param);
-
-
-// 获取最后错误信息
-IL_API ILenum IL_APIENTRY ilGetError();
-
-/*
-
 
 
 

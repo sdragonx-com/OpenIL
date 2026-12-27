@@ -26,7 +26,7 @@ static void png_error_fn(png_structp png_ptr, png_const_charp error_msg)
     longjmp(png_jmpbuf(png_ptr), 1);
 }
 
-static void png_memory_read(png_structp png_ptr, png_bytep outBytes, png_size_t byteCountToRead)
+static void read_file_fn(png_structp png_ptr, png_bytep outBytes, png_size_t byteCountToRead)
 {
     FILE* file = (FILE*) png_get_io_ptr(png_ptr);
     fread(outBytes, 1, byteCountToRead, file);
@@ -36,7 +36,7 @@ static const char* color_type_to_string(png_byte colorType)
 {
     switch (colorType) {
     case PNG_COLOR_TYPE_GRAY:
-        return "Gray";
+        return "GRAY";
     case PNG_COLOR_TYPE_RGB:
         return "RGB";
     case PNG_COLOR_TYPE_PALETTE:
@@ -54,7 +54,7 @@ ILuint ilLoadPng(ILhandle file)
 {
     png_structp png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, png_error_fn, NULL);
     png_infop info_ptr  = png_create_info_struct(png_ptr);
-    ILuint id           = 0;
+    ILuint image        = 0;
 
     if (!png_ptr || !info_ptr) {
         fprintf(stderr, "png_create_read_struct failed.\n");
@@ -72,15 +72,15 @@ ILuint ilLoadPng(ILhandle file)
     // 设置错误处理跳转点
     if (setjmp(png_jmpbuf(png_ptr))) {
         png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
-        if (id) {
-            ilDeleteImage(id);
+        if (image) {
+            ilDeleteImage(image);
         }
         return 0;
     }
 
     // 绑定文件 I/O，并告知已读取的签名字节数
     // png_init_io(png_ptr, (FILE*) file);
-    png_set_read_fn(png_ptr, file, png_memory_read);
+    png_set_read_fn(png_ptr, file, read_file_fn);
     png_set_sig_bytes(png_ptr, 8);
 
     // 读取文件头信息
@@ -171,28 +171,32 @@ ILuint ilLoadPng(ILhandle file)
     }
 
     // 创建图像
-    id              = ilCreateImage(width, height, format);
-    ILImage* pImage = ilGetImage(id);
-    ILTexture* pTexture = ilGetTexturePtr(pImage->canvas);
+    image          = ilCreateImage(width, height, format, 1, IL_IMAGE_MODE_LAYERD);
+    ILuint texture = ilCreateTexture(IL_TEXTURE_2D, width, height, 1, format);
+
+    ilSetImageParameter(image, IL_IMAGE_ORIGIN, IL_ORIGIN_UPPER_LEFT);
+    ilSetLayerParameter(image, 0, IL_LAYER_TEXTURE, texture);
 
     // 获取行字节数
     // int row_bytes = png_get_rowbytes(png_ptr, info_ptr);
 
     // 逐行读取图像
-    ILubyte* pLine = ilGetImageData(id);
-    ILuint stride  = ilGetImageParameter(id, IL_IMAGE_STRIDE);
+    ILubyte* pLine = ilGetTextureData(texture, 0, 0);
+    ILuint stride  = ilGetTextureLevelParameter(texture, 0, IL_TEXTURE_STRIDE);
     for (ILuint y = 0; y < height; ++y) {
         png_read_row(png_ptr, pLine, NULL);
         pLine += stride;
     }
 
     // 读取 RGB 调色板
-    if (bitDepth <= 8) {
+    if (colorType == PNG_COLOR_TYPE_PALETTE) {
+        ILpalette_type paletteType   = IL_PALETTE_RGB32;
+        ILubyte paletteData[256 * 4] = { 0 };
+
         png_colorp rgbData;
         int paletteCount;
         if (png_get_PLTE(png_ptr, info_ptr, &rgbData, &paletteCount) & PNG_INFO_PLTE) {
-            pTexture->palette = ilCreatePalette(IL_PALETTE_RGB32, paletteCount, NULL);
-            ILubyte* dest   = pTexture->palette->data;
+            ILubyte* dest = paletteData;
             for (int i = 0; i < paletteCount; ++i) {
                 memcpy(dest, rgbData, 3);
                 dest += 4;
@@ -204,18 +208,20 @@ ILuint ilLoadPng(ILhandle file)
         if (png_get_valid(png_ptr, info_ptr, PNG_INFO_tRNS)) {
             png_bytep alphaData;
             png_get_tRNS(png_ptr, info_ptr, &alphaData, &paletteCount, NULL);
-            ILubyte* dest = pTexture->palette->data;
+            ILubyte* dest = paletteData;
             for (int i = 0; i < paletteCount; ++i) {
                 dest[3] = alphaData[i];
                 dest += 4;
             }
-            pTexture->palette->type = IL_PALETTE_RGBA32;
+            paletteType = IL_PALETTE_RGBA32;
         }
+
+        ilSetTexturePalette(texture, paletteType, paletteCount, paletteData);
     }
 
     png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
 
-    return id;
+    return image;
 }
 
 ILenum ilSavePng(ILhandle file, const ILImage* image)

@@ -120,21 +120,26 @@ ILuint ilLoadBmp(ILhandle file)
     }
 
     // 创建图像
-    ILuint id       = ilCreateImage(bmInfo.biWidth, bmInfo.biHeight, format);
-    ILImage* pImage = ilGetImage(id);
-    ILTexture* pTexture = ilGetTexturePtr(pImage->canvas);
+    ILuint image   = ilCreateImage(bmInfo.biWidth, bmInfo.biHeight, format, 1, IL_IMAGE_MODE_LAYERD);
+    ILuint texture = ilCreateTexture(IL_TEXTURE_2D, bmInfo.biWidth, bmInfo.biHeight, 1, format);
+
+    ilSetImageParameter(image, IL_IMAGE_ORIGIN, bmInfo.biHeight < 0 ? IL_ORIGIN_UPPER_LEFT : IL_ORIGIN_LOWER_LEFT);
+    ilSetLayerParameter(image, 0, IL_LAYER_TEXTURE, texture);
 
     // 读取调色板
     if (bmInfo.biBitCount <= 8) {
-        int paletteCount = 1 << bmInfo.biBitCount;
-        pTexture->palette  = ilCreatePalette(IL_PALETTE_BGR32, paletteCount, NULL);
-        ilReadFile(file, pTexture->palette->data, pTexture->palette->size);
+        ILuint paletteCount = 1 << bmInfo.biBitCount;
+        ilSetTexturePalette(texture, IL_PALETTE_BGR32, paletteCount, NULL);
+        ILubyte* data = ilGetTexturePalette(texture);
+        ilReadFile(file, data, paletteCount * 4);
     }
 
     // 读取图片数据
-    ilReadFile(file, pTexture->levels[0].buffers[0]->data, pTexture->levels[0].buffers[0]->size);
+    ILubyte* data = ilGetTextureData(texture, 0, 0);
+    ILuint size   = ilGetTextureLevelParameter(texture, 0, IL_TEXTURE_SLICE_SIZE);
+    ilReadFile(file, data, size);
 
-    return id;
+    return image;
 }
 
 ILenum ilSaveBmp(ILhandle file, const ILImage* image)

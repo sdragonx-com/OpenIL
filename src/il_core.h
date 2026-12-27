@@ -28,18 +28,29 @@ extern "C"
 {
 #endif
 
-typedef struct ILPalette
+struct ILvec4ub
 {
-    ILpalette_type type; // palette data type
-    ILsizei size;        // palette data size
-    ILubyte data[];      // palette data
-} ILPalette;
+    ILubyte r, g, b, a;
+};
+
+struct ILcmyk
+{
+    ILubyte c, m, y, k;
+};
 
 typedef struct ILBuffer
 {
     ILsizei size;
     ILubyte data[];
 } ILBuffer;
+
+typedef struct ILPalette
+{
+    ILpalette_type type;
+    ILuint count;
+    ILsizei size;
+    ILubyte data[];
+} ILPalette;
 
 struct ILSurface
 {
@@ -48,6 +59,7 @@ struct ILSurface
     ILuint height;
     ILuint depth;
     ILuint stride;
+
     ILBuffer** buffers;
 };
 
@@ -65,98 +77,52 @@ struct ILSurface
  * mipmaps levels = log2(65536) + 1 = 17
  */
 
+#define IL_TEXTURE_MAX_LEVELS 32
+
 struct ILTexture
 {
     ILtexture_type type;
     ILuint mipmaps;
-    struct ILSurface levels[32]; // surfaces[level][depth]
-    ILPalette* palette;          // local palette
-};
-
-// 动画帧
-struct ILFrame
-{
-    ILint x;
-    ILint y;
-    ILint width;
-    ILint height;
-    ILuint duration; // frame display time
-    ILuint texture;  // texture2D
+    struct ILSurface levels[IL_TEXTURE_MAX_LEVELS]; // surfaces[level][depth]
+    ILPalette* palette;                             // local palette
 };
 
 // 图片层
-struct ILLayer
+typedef struct ILLayer
 {
-    ILenum type;
-    ILint x;
-    ILint y;
-    ILint w;
-    ILint h;
+    ILenum type;     // 类型
+    ILstring name;   // 名字
+    ILint x;         // x 坐标
+    ILint y;         // y 坐标
+    ILint width;     // 宽度
+    ILint height;    // 高度
+    ILint duration;  // frame display time
+    ILenum disposal; // frame disposal mode 帧清除模式
 
-    ILuint texture;
+    ILuint texture;  // 对象
+    ILuint object;   // 对象
 
-    /*
-    union
-    {
-        struct
-        {
-            ILuint count;
-            struct ILFrame* frames;
-        } animation;
-    };
-    */
-};
+    ILintptr data;   // user data
+} ILLayer;
 
-//! The Fundamental Image structure
-/*! Every bit of information about an image is stored in this internal structure.*/
+// struct ILExif
+
 typedef struct ILImage
 {
-    ILimage_type type; // image type (in IL enum style)
-    ILenum origin;     // origin of the image
+    ILimage_encoding type;
+    ILuint mode;
+    ILenum origin;
 
-    ILformat format;
     ILuint width;
     ILuint height;
+    ILformat format;
 
-    ILuint canvas; // background texture
+    // ILPalette* palette; // global palette
+    // ILuint canvas; // background texture
 
     ILuint layerCount;
-    ILuint* layers;
-    // ILPalette* palette; // global palette
+    struct ILLayer* layers;
 
-    ILuint frameCount;
-    struct ILFrame* frames;
-
-    // ILuint          Duration;    // length of the time to display this "frame"
-    // ILenum          CubeFlags;   // cube map flags for sides present in chain
-
-    /*
-
-
-ILuint SizeOfPlane; // SizeOfData in a 2d image, size of each plane slice in a 3d image (in bytes)
-
-ILubyte Bpp;           // bytes per pixel (now number of channels)
-    ILubyte Bpc;           // bytes per channel
-    ILuint Bps;            // bytes per scanline (components for IL)
-
-
-    struct ILimage* Mipmaps;     // mipmapped versions of this image terminated by a NULL - usu. NULL
-                                // level
-    struct ILimage* Next;        // next image in the chain - usu. NULL
-    struct ILimage* Faces;       // next cubemap face in the chain - usu. NULL
-    struct ILimage* Layers;      // subsequent layers in the chain - usu. NULL
-
-
-    ILuint*         AnimList;    // animation list
-    ILuint          AnimSize;    // animation list size
-    void*           Profile;     // colour profile
-    ILuint          ProfileSize; // colour profile size
-    ILuint          OffX;        // x-offset of the image
-    ILuint          OffY;        // y-offset of the image
-    ILubyte*        DxtcData;    // compressed data
-    ILenum          DxtcFormat;  // compressed data format
-    ILuint          DxtcSize;    // compressed data size
-    */
 } ILImage;
 
 // 图像格式
@@ -164,24 +130,30 @@ typedef ILboolean (*PFN_CheckImage)(ILhandle file);
 typedef ILuint (*PFN_LoadImage)(ILhandle file);
 typedef ILenum (*PFN_SaveImage)(ILhandle file, const ILImage* image);
 
-typedef struct ILimage_encoding
+typedef struct ILEncodingFunctions
 {
-    ILimage_type type;
+    ILimage_encoding type;
     PFN_CheckImage check;
     PFN_LoadImage load;
     PFN_SaveImage save;
     char name[128];
-} ILimage_encoding;
+} ILEncodingFunctions;
 
 #define IL_MAX_IMAGE_ENCODING 64
 
 // 上下文环境
 typedef struct ILContext
 {
-    ILimage_encoding encodings[IL_MAX_IMAGE_ENCODING];
+    ILenum error;            // 最后错误信息
+    ILuint addressAlignment; // 地址对齐
+    ILuint rowAlignment;     // 行对齐
+
+    ILint jpegQuality;       // jpeg 压缩品质
 
     ILiostream stream;
     void* instance;
+
+    ILEncodingFunctions encodings[IL_MAX_IMAGE_ENCODING];
 
 } ILContext;
 
@@ -189,10 +161,13 @@ typedef struct ILContext
 ILContext* ilContext();
 
 // 设置最后错误信息
-void ilSetError(ILenum error);
+void ilSetErrorImpl(ILerror error, const char* file, size_t line);
+
+#define ilSetError(err) \
+    ilSetErrorImpl(err, __FILE__, __LINE__)
 
 // 注册文件格式
-ILuint ilRegisterEncoding(ILimage_type type, PFN_CheckImage pfnCheck, PFN_LoadImage pfnLoad, PFN_SaveImage pfnSave);
+ILuint ilRegisterEncoding(ILimage_encoding type, PFN_CheckImage pfnCheck, PFN_LoadImage pfnLoad, PFN_SaveImage pfnSave);
 
 #ifdef __cplusplus
 }

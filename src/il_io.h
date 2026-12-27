@@ -27,6 +27,17 @@ uint16_t be_conv16(uint16_t n);
 uint32_t be_conv32(uint32_t n);
 
 //
+//
+//
+
+typedef struct
+{
+    const ILubyte* data;
+    size_t size;
+    size_t pos;
+} ILStream;
+
+//
 // 默认读写函数
 //
 

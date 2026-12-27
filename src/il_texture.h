@@ -10,20 +10,19 @@
 #define IL_TEXTURE_H_20261126223107
 
 #include "il_core.h"
+#include "il_format.h"
+#include "il_palette.h"
 
 #ifdef __cplusplus
 extern "C"
 {
 #endif
 
-// 获取纹理指针
-ILTexture* ilGetTexturePtr(ILuint id);
-
 // 创建纹理
 ILuint ilCreateTexture(ILtexture_type type, ILuint width, ILuint height, ILuint depth, ILformat format);
 
 // 删除纹理
-ILboolean ilDeleteTexture(ILuint id);
+ILboolean ilDeleteTexture(ILuint texture);
 
 
 #ifdef __cplusplus

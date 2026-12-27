@@ -18,8 +18,8 @@ ILboolean ilCheckPng(ILhandle file)
 ILuint ilLoadPng(ILhandle file)
 {
     // 创建图像
-    ILuint id = ilCreateImage(bmInfo.biWidth, bmInfo.biHeight, 1, format);
-    ILImage* pImage = ilGetImage(id);
+    ILuint image = ilCreateImage(bmInfo.biWidth, bmInfo.biHeight, 1, format);
+
 }
 
 ILenum ilSavePng(ILhandle file, const ILImage* image)

@@ -16,7 +16,7 @@ extern "C"
 {
 #endif
 
-// 获取纹理指针
+// 获取层指针
 ILLayer* ilGetLayerPtr(ILuint id);
 
 // 创建层

@@ -16,22 +16,20 @@ extern "C"
 {
 #endif
 
+// 获取像素格式的位数
+IL_API ILuint IL_APIENTRY ilFormatBits(ILformat format);
 
+// 获取像素格式的通道数量
+IL_API int IL_APIENTRY ilFormatChannels(ILformat format);
 
-// Bitmap
-ILboolean ilCheckBmp(ILhandle file);
-ILuint ilLoadBmp(ILhandle file);
-ILenum ilSaveBmp(ILhandle file, const ILImage* image);
+// 计算行对齐
+IL_API ILuint IL_APIENTRY ilFormatRowStride(ILformat format, ILuint width, ILuint align);
 
-// png
-ILboolean ilCheckPng(ILhandle file);
-ILuint ilLoadPng(ILhandle file);
-ILenum ilSavePng(ILhandle file, const ILImage* image);
+// 返回像素格式的像素类型
+// IL_API int ilFormatPixelType(ILformat format);
 
-// gif
-ILboolean ilCheckGif(ILhandle file);
-ILuint ilLoadGif(ILhandle file);
-ILenum ilSaveGif(ILhandle file, const ILImage* image);
+// 返回像素类型位数
+// IL_API int ilPixelTypeBits(ILpixeltype type);
 
 #ifdef __cplusplus
 }

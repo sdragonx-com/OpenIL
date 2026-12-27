@@ -1,6 +1,4 @@
 ﻿#include "../il_core.h"
-#include "../il_image.h"
-#include "../il_layer.h"
 
 #include <gif/gif_lib.h>
 
@@ -18,13 +16,6 @@ ILboolean ilCheckGif(ILhandle file)
 
     return data[0] == 'G' && data[1] == 'I' && data[2] == 'F';
 }
-
-typedef struct
-{
-    const unsigned char* data;
-    size_t size;
-    size_t pos;
-} MemoryBuffer;
 
 static int gif_read_fn(GifFileType* gif, GifByteType* data, int size)
 {
@@ -50,16 +41,9 @@ ILuint ilLoadGif(ILhandle file)
     const ILuint frames = gif->ImageCount;
 
     // 创建图像
-    ILuint image    = ilCreateImage(width, height, IL_FORMAT_RGBA);
-    ILImage* pImage = ilGetImage(image);
+    ILuint image = ilCreateImage(width, height, IL_FORMAT_RGBA, frames, IL_IMAGE_MODE_ANIMATED);
 
-    pImage->frames = (ILFrame*) ilAlloc(sizeof(ILFrame) * frames);
-    if (!pImage->frames) {
-        ilDeleteImage(image);
-        ilSetError(IL_ERROR_OUT_OF_MEMORY);
-        return 0;
-    }
-    pImage->frameCount = frames;
+    ilSetImageParameter(image, IL_IMAGE_ORIGIN, IL_ORIGIN_UPPER_LEFT);
 
     // 全局调色板
     if (gif->SColorMap) {
@@ -70,19 +54,23 @@ ILuint ilLoadGif(ILhandle file)
     // 解析帧数据
     for (ILuint i = 0; i < frames; ++i) {
         const SavedImage& frame = gif->SavedImages[i];
-        ILFrame* pFrame         = &pImage->frames[i];
+
+        // add frame
 
         // 获取尺寸和偏移
+        const int x = frame.ImageDesc.Left;
+        const int y = frame.ImageDesc.Top;
         const int w = frame.ImageDesc.Width;
         const int h = frame.ImageDesc.Height;
 
-        pFrame->x      = frame.ImageDesc.Left;
-        pFrame->y      = frame.ImageDesc.Top;
-        pFrame->width  = w;
-        pFrame->height = h;
+        ILuint texture = ilCreateTexture(IL_TEXTURE_2D, w, h, 1, IL_FORMAT_RGBA);
+        // ILTexture* pTexture = ilGetTexturePtr(pFrame->texture);
 
-        pFrame->texture     = ilCreateTexture(IL_TEXTURE_2D, w, h, 1, IL_FORMAT_RGBA);
-        ILTexture* pTexture = ilGetTexturePtr(pFrame->texture);
+        ilSetFrameParameter(image, i, IL_FRAME_OFFSET_X, x);
+        ilSetFrameParameter(image, i, IL_FRAME_OFFSET_Y, y);
+        ilSetFrameParameter(image, i, IL_FRAME_WIDTH, w);
+        ilSetFrameParameter(image, i, IL_FRAME_HEIGHT, h);
+        ilSetFrameParameter(image, i, IL_FRAME_TEXTURE, texture);
 
         // 局部调色板
         if (frame.ImageDesc.ColorMap) {
@@ -97,35 +85,37 @@ ILuint ilLoadGif(ILhandle file)
 
         // 透明色
         int disposalMode        = 0;
-        ILuint transparentIndex = SIZE_MAX;
+        ILuint transparentIndex = (ILuint) NO_TRANSPARENT_COLOR;
         GraphicsControlBlock gcb;
         int result = DGifSavedExtensionToGCB(gif, i, &gcb);
-        if (result == GIF_OK && gcb.TransparentColor != NO_TRANSPARENT_COLOR) {
+        if (result == GIF_OK) {
             disposalMode     = gcb.DisposalMode;
             transparentIndex = gcb.TransparentColor;
         }
+        ilSetFrameParameter(image, i, IL_FRAME_DISPOSAL, disposalMode);
 
         // 读取数据
-        // ILuint size = frame.ImageDesc.Width * frame.ImageDesc.Height;
+        ILubyte* dest = ilGetTextureData(texture, 0, 0);
+        ILuint stride = ilGetTextureLevelParameter(texture, 0, IL_TEXTURE_STRIDE);
         for (int y = 0; y < h; ++y) {
             GifByteType* src = frame.RasterBits + w * y;
-            ILubyte* dest    = pTexture->levels[0].buffers[0]->data + pTexture->levels[0].stride * y;
+            ILubyte* line    = dest + stride * y;
             for (int x = 0; x < w; ++x) {
                 ILuint id = src[x];
                 if (id == transparentIndex) {
-                    dest[0] = 0;
-                    dest[1] = 0;
-                    dest[2] = 0;
-                    dest[3] = 0;
+                    line[0] = 0;
+                    line[1] = 0;
+                    line[2] = 0;
+                    line[3] = 0;
                 }
                 else {
                     GifColorType color = pal->Colors[id];
-                    dest[0]            = color.Red;
-                    dest[1]            = color.Green;
-                    dest[2]            = color.Blue;
-                    dest[3]            = 255;
+                    line[0]            = color.Red;
+                    line[1]            = color.Green;
+                    line[2]            = color.Blue;
+                    line[3]            = 255;
                 }
-                dest += 4;
+                line += 4;
             }
         }
 
@@ -134,7 +124,7 @@ ILuint ilLoadGif(ILhandle file)
             const ExtensionBlock& ext = frame.ExtensionBlocks[j];
             if (ext.Function == GRAPHICS_EXT_FUNC_CODE && ext.ByteCount >= 4) {
                 int delay_centisec = ext.Bytes[1] | (ext.Bytes[2] << 8);
-                pFrame->duration   = delay_centisec * 10;
+                ilSetFrameParameter(image, i, IL_FRAME_DURATION, delay_centisec * 10);
                 break;
             }
         }
